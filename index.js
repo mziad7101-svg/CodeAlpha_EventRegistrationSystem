@@ -454,6 +454,9 @@ app.get('/registrations/:id', async (req, res) => {
 
 // REGISTER USER IN EVENT
 app.post('/registrations', async (req, res) => {
+    let client;
+    let transactionStarted = false;
+
     try {
         const { user_id, event_id } = req.body;
 
@@ -464,57 +467,73 @@ app.post('/registrations', async (req, res) => {
             });
         }
 
-        const user = await pool.query(
+        client = await pool.connect();
+        await client.query('BEGIN');
+        transactionStarted = true;
+
+        const user = await client.query(
             'SELECT id FROM users WHERE id = $1',
             [user_id]
         );
 
         if (user.rows.length === 0) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
             return res.status(404).json({
                 message: 'User not found'
             });
         }
 
-        const event = await pool.query(
-            'SELECT id, capacity FROM events WHERE id = $1',
+        // Serialize registrations for this event while checking capacity.
+        const event = await client.query(
+            'SELECT id, capacity FROM events WHERE id = $1 FOR UPDATE',
             [event_id]
         );
 
         if (event.rows.length === 0) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
             return res.status(404).json({
                 message: 'Event not found'
             });
         }
 
-        const existing = await pool.query(
+        const existing = await client.query(
             `SELECT id FROM registrations
              WHERE user_id = $1 AND event_id = $2`,
             [user_id, event_id]
         );
 
         if (existing.rows.length > 0) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
             return res.status(409).json({
                 message: 'User is already registered in this event'
             });
         }
 
-        const count = await pool.query(
+        const count = await client.query(
             'SELECT COUNT(*) FROM registrations WHERE event_id = $1',
             [event_id]
         );
 
         if (Number(count.rows[0].count) >= event.rows[0].capacity) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
             return res.status(409).json({
                 message: 'Event is full'
             });
         }
 
-        const result = await pool.query(
+        const result = await client.query(
             `INSERT INTO registrations (user_id, event_id)
              VALUES ($1, $2)
              RETURNING *`,
             [user_id, event_id]
         );
+
+        await client.query('COMMIT');
+        transactionStarted = false;
 
         res.status(201).json({
             message: 'Registration created successfully',
@@ -524,6 +543,17 @@ app.post('/registrations', async (req, res) => {
     } catch (err) {
         console.error(err.message);
         res.status(500).json({ message: 'Server error' });
+    } finally {
+        if (client) {
+            if (transactionStarted) {
+                try {
+                    await client.query('ROLLBACK');
+                } catch (rollbackError) {
+                    console.error(rollbackError.message);
+                }
+            }
+            client.release();
+        }
     }
 });
 
