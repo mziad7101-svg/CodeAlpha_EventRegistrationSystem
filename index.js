@@ -499,6 +499,12 @@ app.post('/registrations', async (req, res) => {
     let transactionStarted = false;
 
     try {
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+            return res.status(400).json({
+                message: 'Valid user_id and event_id are required'
+            });
+        }
+
         const { user_id, event_id } = req.body;
 
         if (!Number.isInteger(user_id) ||
