@@ -21,7 +21,6 @@ A RESTful API built with Node.js, Express.js, and PostgreSQL to manage events, u
 - PostgreSQL
 - pg (node-postgres)
 - dotenv
-- Postman
 
 ## Project Structure
 
@@ -57,7 +56,7 @@ The project uses three tables:
 Clone the repository:
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/mziad7101-svg/CodeAlpha_EventRegistrationSystem.git
 ```
 
 Navigate to the project folder:
@@ -139,21 +138,12 @@ http://localhost:3000
 - An event must exist before registration.
 - A user cannot register for the same event more than once.
 - An event cannot accept registrations beyond its capacity.
-- Users can view and cancel their registrations.
+- The API provides registration listing and cancellation operations. It currently has no authentication or ownership verification, so it does not enforce that callers manage only their own registrations.
+- Deleting a user or event automatically deletes its associated registrations because the foreign keys use `ON DELETE CASCADE`.
 
 ## Testing
 
-All API endpoints were tested using Postman.
-
-The tests included:
-
-- Creating, viewing, updating, and deleting events.
-- Creating, viewing, updating, and deleting users.
-- Registering users in events.
-- Preventing duplicate registrations.
-- Checking event capacity.
-- Viewing user registrations.
-- Cancelling registrations.
+There is no automated test suite or checked-in Postman collection. During recent code changes, `node --check index.js` and `git diff --check` were used for syntax and diff validation. No database-backed API tests were run as part of that verification.
 
 ## Author
 
