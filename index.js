@@ -214,13 +214,6 @@ app.delete('/events/:id', async (req, res) => {
 
     } catch (err) {
         console.error(err.message);
-
-        if (err.code === '23503') {
-            return res.status(409).json({
-                message: 'Cannot delete event with existing registrations'
-            });
-        }
-
         res.status(500).json({ message: 'Server error' });
     }
 });
@@ -416,13 +409,6 @@ app.delete('/users/:id', async (req, res) => {
 
     } catch (err) {
         console.error(err.message);
-
-        if (err.code === '23503') {
-            return res.status(409).json({
-                message: 'Cannot delete user with existing registrations'
-            });
-        }
-
         res.status(500).json({ message: 'Server error' });
     }
 });
