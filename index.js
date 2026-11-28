@@ -583,6 +583,13 @@ app.post('/registrations', async (req, res) => {
 
     } catch (err) {
         console.error(err.message);
+
+        if (err.code === '23505') {
+            return res.status(409).json({
+                message: 'User is already registered in this event'
+            });
+        }
+
         res.status(500).json({ message: 'Server error' });
     } finally {
         if (client) {
