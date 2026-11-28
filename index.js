@@ -507,8 +507,8 @@ app.post('/registrations', async (req, res) => {
 
         const { user_id, event_id } = req.body;
 
-        if (!Number.isInteger(user_id) ||
-            !Number.isInteger(event_id)) {
+        if (!Number.isInteger(user_id) || user_id < 1 || user_id > 2147483647 ||
+            !Number.isInteger(event_id) || event_id < 1 || event_id > 2147483647) {
             return res.status(400).json({
                 message: 'Valid user_id and event_id are required'
             });
