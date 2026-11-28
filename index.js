@@ -101,6 +101,9 @@ app.post('/events', async (req, res) => {
 
 // UPDATE EVENT
 app.put('/events/:id', async (req, res) => {
+    let client;
+    let transactionStarted = false;
+
     try {
         const { id } = req.params;
 
@@ -119,7 +122,37 @@ app.put('/events/:id', async (req, res) => {
             });
         }
 
-        const result = await pool.query(
+        client = await pool.connect();
+        await client.query('BEGIN');
+        transactionStarted = true;
+
+        const event = await client.query(
+            'SELECT id FROM events WHERE id = $1 FOR UPDATE',
+            [id]
+        );
+
+        if (event.rows.length === 0) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+            return res.status(404).json({
+                message: 'Event not found'
+            });
+        }
+
+        const registrations = await client.query(
+            'SELECT COUNT(*) FROM registrations WHERE event_id = $1',
+            [id]
+        );
+
+        if (capacity < Number(registrations.rows[0].count)) {
+            await client.query('ROLLBACK');
+            transactionStarted = false;
+            return res.status(409).json({
+                message: 'Capacity cannot be lower than the current registration count'
+            });
+        }
+
+        const result = await client.query(
             `UPDATE events
             SET title = $1,
                 description = $2,
@@ -132,11 +165,8 @@ app.put('/events/:id', async (req, res) => {
              location, capacity, id]
         );
 
-        if (result.rows.length === 0) {
-            return res.status(404).json({
-                message: 'Event not found'
-            });
-        }
+        await client.query('COMMIT');
+        transactionStarted = false;
 
         res.status(200).json({
             message: 'Event updated successfully',
@@ -146,6 +176,17 @@ app.put('/events/:id', async (req, res) => {
     } catch (err) {
         console.error(err.message);
         res.status(500).json({ message: 'Server error' });
+    } finally {
+        if (client) {
+            if (transactionStarted) {
+                try {
+                    await client.query('ROLLBACK');
+                } catch (rollbackError) {
+                    console.error(rollbackError.message);
+                }
+            }
+            client.release();
+        }
     }
 });
 
